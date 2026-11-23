@@ -12,6 +12,14 @@ TiendaService.listarTiendas = async () => {
   return await TiendaModel.findAll();
 };
 
+TiendaService.obtenerPorId = async (id) => {
+  const tienda = await TiendaModel.findById(id);
+  if (!tienda) {
+    throw crearErrorNegocio('Tienda no encontrada.', 404);
+  }
+  return tienda;
+};
+
 TiendaService.obtenerPorSlug = async (slug) => {
   const tienda = await TiendaModel.findBySlug(slug);
   if (!tienda) {
@@ -25,42 +33,40 @@ TiendaService.crearTienda = async (data) => {
     throw crearErrorNegocio('Los campos slug, nombre y whatsapp son obligatorios.', 400);
   }
 
-  const slugNormalizado = data.slug.toLowerCase().trim();
-  const existente = await TiendaModel.findBySlug(slugNormalizado);
+  const slugLimpio = String(data.slug).toLowerCase().trim();
+  const existente = await TiendaModel.findBySlug(slugLimpio);
   if (existente) {
-    throw crearErrorNegocio(`El slug '${slugNormalizado}' ya está en uso por otra tienda.`, 409);
+    throw crearErrorNegocio('Ya existe una tienda con ese slug.', 409);
   }
 
   return await TiendaModel.create({
     ...data,
-    slug: slugNormalizado
+    slug: slugLimpio
   });
 };
 
 TiendaService.actualizarTienda = async (id, data) => {
-  const tiendaActual = await TiendaModel.findById(id);
-  if (!tiendaActual) {
+  const actual = await TiendaModel.findById(id);
+  if (!actual) {
     throw crearErrorNegocio('Tienda no encontrada.', 404);
   }
 
   if (data.slug) {
-    const slugNormalizado = data.slug.toLowerCase().trim();
-    const existente = await TiendaModel.findBySlug(slugNormalizado);
-    if (existente && existente.id !== id) {
-      throw crearErrorNegocio(`El slug '${slugNormalizado}' ya pertenece a otra tienda.`, 409);
+    const slugLimpio = String(data.slug).toLowerCase().trim();
+    const duplicada = await TiendaModel.findBySlug(slugLimpio);
+    if (duplicada && duplicada.id !== id) {
+      throw crearErrorNegocio('Ese slug ya está en uso por otra tienda.', 409);
     }
-    data.slug = slugNormalizado;
   }
 
   return await TiendaModel.update(id, data);
 };
 
 TiendaService.eliminarTienda = async (id) => {
-  const tiendaActual = await TiendaModel.findById(id);
-  if (!tiendaActual) {
+  const eliminada = await TiendaModel.delete(id);
+  if (!eliminada) {
     throw crearErrorNegocio('Tienda no encontrada.', 404);
   }
-  await TiendaModel.delete(id);
 };
 
 module.exports = TiendaService;

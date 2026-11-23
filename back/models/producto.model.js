@@ -1,52 +1,103 @@
-const crypto = require('crypto');
-
-let productos = [
-    {
-        id: '101',
-        tienda_id: '1',
-        nombre: 'Borcego Simil Cuero Negro',
-        precio: 35000,
-        categoria: 'Calzado',
-        imagen_url: 'https://via.placeholder.com/300',
-        variantes: ['Talle 37', 'Talle 38', 'Talle 39'],
-        disponible: true
-    }
-];
+const { pool } = require('../config/db');
 
 const ProductoModel = {};
 
-ProductoModel.findAll = async () => productos;
+const normalizarFilaProducto = (row) => ({
+  ...row,
+  precio: Number(row.precio),
+  variantes: Array.isArray(row.variantes) ? row.variantes : []
+});
 
-ProductoModel.findByTienda = async (tienda_id) =>
-    productos.filter(p => String(p.tienda_id).toLowerCase() === String(tienda_id).toLowerCase());
+ProductoModel.findAll = async () => {
+  const { rows } = await pool.query(
+    `SELECT id, tienda_id, nombre, precio, categoria, imagen_url, variantes, creado_en
+     FROM productos
+     ORDER BY creado_en DESC`
+  );
+  return rows.map(normalizarFilaProducto);
+};
 
-ProductoModel.findById = async (id) =>
-    productos.find(p => p.id === id);
+ProductoModel.findById = async (id) => {
+  const { rows } = await pool.query(
+    `SELECT id, tienda_id, nombre, precio, categoria, imagen_url, variantes, creado_en
+     FROM productos
+     WHERE id = $1`,
+    [id]
+  );
+  return rows[0] ? normalizarFilaProducto(rows[0]) : null;
+};
+
+ProductoModel.findByTienda = async (tiendaId) => {
+  const { rows } = await pool.query(
+    `SELECT id, tienda_id, nombre, precio, categoria, imagen_url, variantes, creado_en
+     FROM productos
+     WHERE tienda_id = $1
+     ORDER BY creado_en DESC`,
+    [tiendaId]
+  );
+  return rows.map(normalizarFilaProducto);
+};
 
 ProductoModel.create = async (data) => {
-    const nuevoProducto = {
-        id: crypto.randomUUID(),
-        tienda_id: data.tienda_id,
-        nombre: data.nombre,
-        precio: Number(data.precio),
-        categoria: data.categoria || 'General',
-        imagen_url: data.imagen_url || '',
-        variantes: data.variantes || [],
-        disponible: data.disponible !== undefined ? data.disponible : true
-    };
-    productos.push(nuevoProducto);
-    return nuevoProducto;
+  const variantesJson = JSON.stringify(Array.isArray(data.variantes) ? data.variantes : []);
+
+  const { rows } = await pool.query(
+    `INSERT INTO productos (tienda_id, nombre, precio, categoria, imagen_url, variantes)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+     RETURNING id, tienda_id, nombre, precio, categoria, imagen_url, variantes, creado_en`,
+    [
+      data.tienda_id,
+      data.nombre,
+      Number(data.precio),
+      data.categoria || 'General',
+      data.imagen_url || '',
+      variantesJson
+    ]
+  );
+
+  return normalizarFilaProducto(rows[0]);
 };
 
 ProductoModel.update = async (id, data) => {
-    const index = productos.findIndex(p => p.id === id);
-    if (index === -1) return null;
-    productos[index] = { ...productos[index], ...data };
-    return productos[index];
+  const actual = await ProductoModel.findById(id);
+  if (!actual) return null;
+
+  const nombreFinal = data.nombre !== undefined ? data.nombre : actual.nombre;
+  const precioFinal = data.precio !== undefined ? Number(data.precio) : actual.precio;
+  const categoriaFinal = data.categoria !== undefined ? data.categoria : actual.categoria;
+  const imagenFinal = data.imagen_url !== undefined ? data.imagen_url : actual.imagen_url;
+  const variantesFinal = data.variantes !== undefined
+    ? (Array.isArray(data.variantes) ? data.variantes : actual.variantes)
+    : actual.variantes;
+
+  const { rows } = await pool.query(
+    `UPDATE productos
+     SET nombre = $1,
+         precio = $2,
+         categoria = $3,
+         imagen_url = $4,
+         variantes = $5::jsonb
+     WHERE id = $6
+     RETURNING id, tienda_id, nombre, precio, categoria, imagen_url, variantes, creado_en`,
+    [
+      nombreFinal,
+      precioFinal,
+      categoriaFinal,
+      imagenFinal,
+      JSON.stringify(variantesFinal),
+      id
+    ]
+  );
+
+  return rows[0] ? normalizarFilaProducto(rows[0]) : null;
 };
 
 ProductoModel.delete = async (id) => {
-    productos = productos.filter(p => p.id !== id);
+  const { rowCount } = await pool.query(
+    `DELETE FROM productos WHERE id = $1`,
+    [id]
+  );
+  return rowCount > 0;
 };
 
 module.exports = ProductoModel;

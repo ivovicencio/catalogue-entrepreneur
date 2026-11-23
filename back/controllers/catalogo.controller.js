@@ -3,16 +3,10 @@ const catalogoCtrl = {};
 
 catalogoCtrl.getCatalogoBySlug = async (req, res) => {
   try {
-    const data = await CatalogoService.obtenerCatalogoPublico(req.params.slug);
-    res.json({
-      status: '1',
-      ...data
-    });
+    const catalogo = await CatalogoService.obtenerCatalogoPorSlug(req.params.slug);
+    res.json(catalogo);
   } catch (error) {
-    res.status(error.statusCode || 500).json({
-      status: '0',
-      msg: error.message
-    });
+    res.status(error.statusCode || 500).json({ status: '0', msg: error.message });
   }
 };
 

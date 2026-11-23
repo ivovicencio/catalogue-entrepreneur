@@ -9,29 +9,23 @@ const crearErrorNegocio = (mensaje, statusCode) => {
   return error;
 };
 
-CatalogoService.obtenerCatalogoPublico = async (slug) => {
+CatalogoService.obtenerCatalogoPorSlug = async (slug) => {
   const tienda = await TiendaModel.findBySlug(slug);
-
   if (!tienda) {
-    throw crearErrorNegocio('El catálogo solicitado no existe.', 404);
+    throw crearErrorNegocio('Tienda no encontrada.', 404);
   }
 
   if (!tienda.activa) {
-    throw crearErrorNegocio('Este catálogo se encuentra temporalmente pausado.', 403);
+    throw crearErrorNegocio('Este catálogo no está disponible actualmente.', 403);
   }
 
-  const productosTienda = await ProductoModel.findByTienda(tienda.id);
-  const productosDisponibles = productosTienda.filter(p => p.disponible === true);
+  const productos = await ProductoModel.findByTienda(tienda.id);
+
+  const { upload_key, ...tiendaPublica } = tienda;
 
   return {
-    tienda: {
-      nombre: tienda.nombre,
-      slug: tienda.slug,
-      whatsapp: tienda.whatsapp,
-      color_principal: tienda.color_principal,
-      logo_url: tienda.logo_url
-    },
-    productos: productosDisponibles
+    tienda: tiendaPublica,
+    productos
   };
 };
 
