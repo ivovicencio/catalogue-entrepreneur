@@ -1,5 +1,6 @@
 const ProductoModel = require('../models/producto.model');
 const TiendaModel = require('../models/tienda.model');
+const ImagenService = require('./imagen.service');
 
 const ProductoService = {};
 
@@ -29,21 +30,45 @@ ProductoService.obtenerPorId = async (id) => {
   return producto;
 };
 
-ProductoService.crearProducto = async (data, tiendaAutenticada) => {
+ProductoService.crearProducto = async (data, tiendaAutenticada, archivoImagen = null) => {
   if (!data.nombre || data.precio === undefined) {
     throw crearErrorNegocio('Los campos nombre y precio son obligatorios.', 400);
   }
 
-  if (Number(data.precio) < 0) {
-    throw crearErrorNegocio('El precio del producto no puede ser negativo.', 400);
+  const precioNumerico = Number(data.precio);
+  if (Number.isNaN(precioNumerico) || precioNumerico < 0) {
+    throw crearErrorNegocio('El precio del producto no puede ser negativo ni inválido.', 400);
   }
 
   if (!tiendaAutenticada || !tiendaAutenticada.activa) {
     throw crearErrorNegocio('Tienda no autorizada o inactiva para crear productos.', 403);
   }
 
+  let variantesNormalizadas = data.variantes;
+  if (typeof variantesNormalizadas === 'string') {
+    try {
+      variantesNormalizadas = JSON.parse(variantesNormalizadas);
+    } catch {
+      variantesNormalizadas = variantesNormalizadas
+        .split(',')
+        .map(v => v.trim())
+        .filter(Boolean);
+    }
+  }
+
+  let imagenUrlFinal = data.imagen_url || '';
+  if (archivoImagen && archivoImagen.buffer) {
+    imagenUrlFinal = await ImagenService.procesarYGuardarProductoImagen(
+      archivoImagen.buffer,
+      tiendaAutenticada
+    );
+  }
+
   return await ProductoModel.create({
     ...data,
+    precio: precioNumerico,
+    variantes: Array.isArray(variantesNormalizadas) ? variantesNormalizadas : [],
+    imagen_url: imagenUrlFinal,
     tienda_id: tiendaAutenticada.id
   });
 };
@@ -54,8 +79,11 @@ ProductoService.actualizarProducto = async (id, data) => {
     throw crearErrorNegocio('Producto no encontrado.', 404);
   }
 
-  if (data.precio !== undefined && Number(data.precio) < 0) {
-    throw crearErrorNegocio('El precio del producto no puede ser negativo.', 400);
+  if (data.precio !== undefined) {
+    const precioNumerico = Number(data.precio);
+    if (Number.isNaN(precioNumerico) || precioNumerico < 0) {
+      throw crearErrorNegocio('El precio del producto no puede ser negativo ni inválido.', 400);
+    }
   }
 
   return await ProductoModel.update(id, data);
