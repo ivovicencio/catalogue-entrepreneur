@@ -9,7 +9,8 @@ build/
 coverage/
 *.tsbuildinfo
 
-#Variables de entorno y secretos
+# Variables de entorno y secretos
+.env
 /back/.env
 .env.*
 !.env.example

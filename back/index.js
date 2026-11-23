@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const {verificarConexionDB} = require('./config/db.js');
+
 var app = express();
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim()) : [];
@@ -32,6 +34,16 @@ app.use('/api/producto', require('./routes/producto.route.js'));
 app.set('port', process.env.PORT || 3000);
 
 //inicio del servidor
-app.listen(app.get('port'), () => {
-    console.log('Servidor iniciado en el puerto', app.get('port'));
-});
+const iniciarServidor = async () => {
+    try {
+        await verificarConexionDB();
+        app.listen(app.get('port'), () => {
+            console.log('Servodpr iniciado en el puerto', app.get('port'));
+        });
+    } catch (error) {
+        console.error('No se pudo iniciar el servidor por error de base de datos:', error.message);
+        process.exit(1);
+    }
+};
+
+iniciarServidor();
