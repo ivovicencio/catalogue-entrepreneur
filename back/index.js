@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 var app = express();
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim()) : [];
@@ -20,6 +21,7 @@ const corsOptions = {
 //middlewares
 app.use(express.json());
 app.use(cors(corsOptions));
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 //rutas
 app.use('/api/catalogo', require('./routes/catalogo.route.js'));
