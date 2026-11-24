@@ -6,7 +6,19 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-catalogo_multitenant}
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in back/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD es obligatorio}
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "shared_buffers=128MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "wal_buffers=16MB"
+      - "-c"
+      - "maintenance_work_mem=64MB"
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
@@ -28,14 +40,18 @@ services:
       db:
         condition: service_healthy
     environment:
+      NODE_ENV: production
       PORT: ${PORT:-3000}
-      ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY:?Set ADMIN_SECRET_KEY in back/.env}
+      ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY:?ADMIN_SECRET_KEY es obligatorio}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:3000}
       DB_HOST: db
-      DB_PORT: 5432
+      DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME:-catalogo_multitenant}
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres_password_2026}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD es obligatorio}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      DB_IDLE_TIMEOUT_MS: ${DB_IDLE_TIMEOUT_MS:-30000}
+      DB_CONN_TIMEOUT_MS: ${DB_CONN_TIMEOUT_MS:-5000}
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     volumes:
